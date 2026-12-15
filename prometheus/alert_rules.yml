@@ -2,7 +2,6 @@ groups:
   - name: guestbook
     rules:
       - alert: HighRequestRate
-        # above 5 req/s for 10s; load-test.js is sized to push past it
         expr: sum(rate(http_requests_total[1m])) > 5
         for: 10s
         labels:

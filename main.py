@@ -31,10 +31,8 @@ structlog.configure(
 
 logger = structlog.get_logger("guestbook")
 
-# uvicorn's plain-text access log is replaced by the request middleware below
 logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
 
-# prometheus_client appends "_total", so this exposes http_requests_total
 REQUEST_COUNT = Counter(
     "http_requests",
     "Total number of HTTP requests.",
@@ -68,7 +66,6 @@ app = FastAPI(lifespan=lifespan)
 
 @app.middleware("http")
 async def observability_middleware(request: Request, call_next):
-    """Log every request as JSON and feed the metrics."""
     started = time.perf_counter()
     response = await call_next(request)
     duration = time.perf_counter() - started
@@ -124,17 +121,15 @@ def add_message(message: Message):
 
 @app.get("/health")
 def health():
-    """Liveness: no dependencies, proves the process is serving."""
     return {"status": "ok"}
 
 
 @app.get("/ready")
 def ready():
-    """Readiness: verifies PostgreSQL is reachable."""
     try:
         with connect() as conn:
             conn.execute("SELECT 1")
-    except Exception as exc:  # noqa: BLE001
+    except psycopg.Error as exc:
         logger.warning("not_ready", error=str(exc))
         return JSONResponse(
             status_code=503,
@@ -165,7 +160,6 @@ class AlertmanagerPayload(BaseModel):
 
 @app.post("/alerts/webhook")
 def alerts_webhook(payload: AlertmanagerPayload):
-    """Webhook target that logs incoming Alertmanager notifications."""
     logger.info(
         "alert_received",
         group_status=payload.status,
