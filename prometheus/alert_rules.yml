@@ -1,0 +1,21 @@
+groups:
+  - name: guestbook
+    rules:
+      - alert: HighRequestRate
+        # above 5 req/s for 10s; load-test.js is sized to push past it
+        expr: sum(rate(http_requests_total[1m])) > 5
+        for: 10s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Guestbook request rate is above 5 req/s"
+          description: "Current rate is {{ $value | printf \"%.1f\" }} req/s."
+
+      - alert: GuestbookTargetDown
+        expr: up{job="guestbook"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Prometheus cannot scrape the guestbook"
+          description: "The guestbook target has been down for more than 30 seconds."
